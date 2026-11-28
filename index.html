@@ -1664,6 +1664,26 @@
   #shareCard[data-lens="jung"] .ls-name{color:#b9a8ff}
   #shareCard[data-lens="jung"] .symbol{border-left:3px solid rgba(160,140,255,.55)}
 </style>
+<style id="selected-option-contrast">
+  /* Selected choices must remain obvious against the dark dream-reading panels. */
+  button[aria-pressed="true"]{
+    background:#f0d48a!important;
+    color:#211a08!important;
+    border-color:#fff1b8!important;
+    outline:2px solid rgba(255,241,184,.9)!important;
+    outline-offset:2px;
+    box-shadow:0 0 0 5px rgba(240,212,138,.22),0 0 16px rgba(240,212,138,.3)!important;
+    font-weight:900!important;
+  }
+  button[aria-pressed="true"] *{color:#211a08!important}
+  @media(prefers-color-scheme:light){
+    button[aria-pressed="true"]{
+      border-color:#896719!important;
+      outline-color:rgba(137,103,25,.85)!important;
+      box-shadow:0 0 0 5px rgba(137,103,25,.12),0 0 12px rgba(137,103,25,.18)!important;
+    }
+  }
+</style>
 </head>
 <body>
 <div class="landing" id="landing" hidden role="dialog" aria-modal="true" aria-labelledby="landingName">
