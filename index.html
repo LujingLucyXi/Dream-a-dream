@@ -2489,7 +2489,6 @@
     grid.innerHTML=''
       +'<div class="sign-tile bright"><div class="sign-tag"><span>✦ '+L('Hopeful detail','值得留意的亮点')+'</span></div><b>'+esc(bright?bright.name:'')+'</b><p>'+esc(truncStr(bright?bright.meaning:'',200))+'</p></div>'
       +'<div class="sign-tile warn"><div class="sign-tag"><span>◑ '+L('Detail to notice','值得关注的细节')+'</span></div><b>'+esc(warn?warn.name:'')+'</b><p>'+esc(truncStr(warn?warn.meaning:'',200))+'</p></div>';
-    var rel=waiting?true:isRelationshipDream(lastDreamText);
     var unlocked=previewUnlocked||hasAllAccess()||(!!paidFor&&paidFor===readingKey(lastReading));
     var dt=$('deepTitle');
     if(dt) dt.textContent=waiting?L('The deeper part of a reading looks like this','一次解读的深处，长这样'):(r.deepTitle||L('Deeper reading','深入解读'));
