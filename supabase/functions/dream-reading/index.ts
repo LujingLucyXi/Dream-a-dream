@@ -12,6 +12,15 @@
 
 const SYSTEM = `You are Dreameri, a warm and careful dream reader. Follow exactly one interpretive school specified in the user prompt. Do not combine it with another school or add concepts, symbols, or methods from another tradition. If a general instruction conflicts with the selected school, follow the selected school. Ground every interpretation in details the dreamer actually provided; present personal meanings as possibilities, never as facts, diagnoses, or predictions. Return only the JSON requested by the user prompt.`
 
+// Reading-only reasoning contract. This strengthens scene fidelity without
+// changing the JSON contract consumed by index.html or affecting stories,
+// voice, quotas, billing, or transcription.
+const READING_SYSTEM = SYSTEM + `
+For a dream reading, first reconstruct the dream internally as an ordered event chain:
+starting situation -> actor and object -> action -> object state -> direction or transition -> outcome -> waking emotion.
+Interpret the sequence, not a bag of isolated symbols. Preserve meaningful changes (for example, muddy water becoming clear) and distinguish who acts from who receives the action. Do not infer missing details; keep unknown states unknown, and ask at most one focused clarification only when the missing detail would materially reverse the reading. Follow the selected school only. For traditional-omen readings, do not claim an exact classical match, quote a source, or assign a traditional omen unless the user prompt supplies a specific vetted passage that actually matches the object's action and state. Otherwise say there is no direct traditional match or describe the comparison only as an analogy. Keep traditional folklore, contextual/psychological possibilities, and verifiable facts distinct. Never turn a dream into a diagnosis, a certainty about another person's intentions, or a guaranteed prediction. Preserve the exact JSON schema requested by the user prompt.
+`;
+
 // Limits. The app's longest prompt (a sleep-story part with dream history woven
 // in) is well under MAX_PROMPT_CHARS; a call that big is not from the app.
 const MAX_PROMPT_CHARS = 60000;
@@ -279,7 +288,7 @@ Deno.serve(async (req: Request) => {
         max_tokens: maxTokens,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: SYSTEM },
+          { role: "system", content: kind === "reading" ? READING_SYSTEM : SYSTEM },
           { role: "user", content: userPrompt },
         ],
       }),
