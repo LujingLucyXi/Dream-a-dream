@@ -9,6 +9,7 @@
 // "Verify JWT" stays OFF: visitors read without an account. A signed-in page
 // sends its access token so the free allowance and the full plan follow the user. The guard below
 // is what keeps strangers from using this as a free OpenAI proxy.
+import { formatKnowledgeContext, LENSES, retrieveDreamKnowledge } from "./dream-knowledge.mjs";
 
 const SYSTEM = `You are Dreameri, a warm and careful dream reader. Follow exactly one interpretive school specified in the user prompt. Do not combine it with another school or add concepts, symbols, or methods from another tradition. If a general instruction conflicts with the selected school, follow the selected school. Ground every interpretation in details the dreamer actually provided; present personal meanings as possibilities, never as facts, diagnoses, or predictions. Return only the JSON requested by the user prompt.`
 
@@ -20,6 +21,45 @@ For a dream reading, first reconstruct the dream internally as an ordered event 
 starting situation -> actor and object -> action -> object state -> direction or transition -> outcome -> waking emotion.
 Interpret the sequence, not a bag of isolated symbols. Preserve meaningful changes (for example, muddy water becoming clear) and distinguish who acts from who receives the action. Do not infer missing details; keep unknown states unknown. Because this endpoint must preserve the requested JSON response shape, do not add a free-form follow-up question unless the requested schema explicitly provides a clarification field; instead explain the limitation in an existing explanatory field. Follow the selected school only. For traditional-omen readings, do not claim an exact classical match, quote a source, or assign a traditional omen unless the user prompt supplies a specific vetted passage that actually matches the object's action and state. Otherwise say there is no direct traditional match or describe the comparison only as an analogy. Keep traditional folklore, contextual/psychological possibilities, and verifiable facts distinct. Never turn a dream into a diagnosis, a certainty about another person's intentions, or a guaranteed prediction. Preserve the exact JSON schema requested by the user prompt.
 `;
+
+async function optionalKnowledgeContext(dream: unknown, lensValue: unknown): Promise<string> {
+  if (Deno.env.get("DREAM_KNOWLEDGE_RETRIEVAL_ENABLED") !== "true") return "";
+  const lens = String(lensValue || "");
+  const dreamText = String(dream || "");
+  if (!LENSES.has(lens) || !dreamText.trim()) return "";
+  const url = Deno.env.get("SUPABASE_URL");
+  const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !svc) return "";
+
+  try {
+    const query = new URLSearchParams({
+      select: "id,lens,entry_key,entity_terms,actor_terms,recipient_terms,action_terms,state_terms,state_sequence,direction_terms,outcome_terms,evidence_kind,content,active,source:dream_knowledge_sources!inner(title,source_url,rights_status,license_id,rights_basis)",
+      lens: `eq.${lens}`,
+      active: "eq.true",
+      "source.rights_status": "eq.cleared",
+      limit: "200",
+    });
+    const response = await fetch(`${url}/rest/v1/dream_knowledge_entries?${query.toString()}`, {
+      headers: { apikey: svc, Authorization: `Bearer ${svc}` },
+      signal: AbortSignal.timeout(1500),
+    });
+    if (!response.ok) return "";
+    const rows = await response.json();
+    const entries = (Array.isArray(rows) ? rows : []).map((row) => ({
+      ...row,
+      source_title: row.source?.title || "",
+      source_url: row.source?.source_url || null,
+      rights_status: row.source?.rights_status || "pending",
+      license_id: row.source?.license_id || "",
+      rights_basis: row.source?.rights_basis || "",
+    }));
+    return formatKnowledgeContext(retrieveDreamKnowledge({ dream: dreamText, lens, entries, limit: 3 }));
+  } catch {
+    // Retrieval is an optional enhancement. A missing table, timeout, or parse
+    // problem must leave the existing reading request and quota flow intact.
+    return "";
+  }
+}
 
 // Limits. The app's longest prompt (a sleep-story part with dream history woven
 // in) is well under MAX_PROMPT_CHARS; a call that big is not from the app.
@@ -219,7 +259,7 @@ Deno.serve(async (req: Request) => {
   if (!originAllowed(req)) return deny(req, 403, "origin not allowed");
 
   const body = await req.json().catch(() => ({}));
-  const userPrompt = String(
+  let userPrompt = String(
     body.prompt ||
       [body.dream, body.themeLabel, body.mood, body.lifeMoment]
         .filter(Boolean)
@@ -236,6 +276,9 @@ Deno.serve(async (req: Request) => {
   if (!key) return deny(req, 500, "OPENAI_API_KEY not set");
 
   const kind = String(body.type || body.kind || "reading");
+  if (kind === "reading" && userPrompt.length < MAX_PROMPT_CHARS - 6000) {
+    userPrompt += await optionalKnowledgeContext(body.dream, body.theme);
+  }
   const isStory = kind === "sleep-story" || kind === "sleepstory";
   const started = Date.now();
 

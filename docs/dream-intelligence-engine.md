@@ -162,3 +162,23 @@ Dream-history analysis is a later opt-in capability. Do not infer a recurring pa
 ## Operational note
 
 The current Supabase function returns OpenAI's response and enforces quotas. Keep the new normalizer/retriever deterministic and bounded; do not add a second OpenAI call to every reading by default. Prefer one structured analysis pass within the existing request budget, and measure latency and token cost before enabling retrieval broadly.
+
+## Phase 2 retrieval foundation (2026-12-08)
+
+### Reference repository and rights decision
+
+Reviewed `songgoldenwind-crypto/jiemeng-skills` on its `main` branch, including its root `LICENSE`, `README.md`, source registry, source notes, corpus manifest and commit history. Its repository-level MIT license and README describe the code, Skill instructions, retrieval logic, and original explanations as MIT-licensed. The source notes say the public dictionary is a mechanically converted copy of a user-provided text file; the README describes 951 fragments from traditional dream-omen manuscripts. The Menglin manifest identifies a 1993 edition and a PDF checksum, while the source registry says the expanded corpus comes from source materials users legally hold. These records do not establish rights to redistribute the source text or OCR transcriptions. Dreameri therefore imports no reference-repository corpus text, code, or Skill instructions.
+
+The reviewed reference layout comprises `classical-dictionary.txt`, source notes/registry and a Menglin source manifest. Its commits include adding a private OCR source layer. This provenance is useful as a design pattern, not as evidence of corpus rights. Before adding any historical text, record its specific edition, author/translator, publication date, source URL/locator, checksum, rights status, license and rights basis in `dream_knowledge_sources`.
+
+### Current implementation
+
+- `dream_knowledge_sources` stores provenance and rights metadata; only `rights_status = 'cleared'` rows can be retrieved.
+- `dream_knowledge_entries` stores entity, action, state, ordered state-transition, direction and outcome terms, one explicit lens, evidence kind, and bounded content. RLS is enabled with no client policies; the reading Edge Function uses its service role.
+- The starter rows are first-party Dreameri heuristics, not traditional quotations or claims. The Zhou Gong lens has no seeded classical entry, so it returns no direct entry until a verified source is separately authorized and added.
+- `dream-knowledge.mjs` performs deterministic lexical matching and reports `exact`, `near`, `analogy`, or `no-direct-entry`. Unknown lens values and pending/excluded sources return no match. It does not store user dreams or call an embedding/LLM service.
+- Integration is disabled unless `DREAM_KNOWLEDGE_RETRIEVAL_ENABLED=true`. When enabled, it only runs for `kind === 'reading'`, selects rows for the exact `body.theme`, and adds bounded internal context without changing the JSON response schema. Sleep stories, voice, transcription, quotas, billing, account handling, and UI are unchanged.
+
+### Validation
+
+Run the deterministic retrieval benchmarks with `node --test tests/dream-knowledge.test.mjs`. This requires no credentials or database. The SQL migration is not applied to any Supabase environment.
