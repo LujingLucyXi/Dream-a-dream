@@ -6397,7 +6397,7 @@
     setHTML('.day-head h2','Manifest your <em>dream</em>','睡前<em>造梦</em>',lang);
     var nl=document.querySelector('#modeNightBtn .mode-label'); if(nl) nl.textContent=(lang==='zh'?'解梦':'Dream Decipher');
     var dl=document.querySelector('#modeDayBtn .mode-label'); if(dl) dl.textContent=(lang==='zh'?'造梦':'Manifestation');
-    var vl=document.querySelector('#modeVaultBtn .mode-label'); if(vl) vl.textContent=(lang==='zh'?'盗梦':'Dream Vault');
+    var vl=document.querySelector('#modeVaultBtn .mode-label'); if(vl) vl.textContent=(lang==='zh'?'梦之宝库':'Dream Vault');
     var cn=document.getElementById('cardNo'); if(cn) cn.textContent=(lang==='zh'?'解梦':'Dream Decipher');
     var ps=document.querySelectorAll('#storySettings p');
     for(var i=0;i<ps.length;i++){
@@ -7115,7 +7115,7 @@
   if(!SUPABASE_KEY||!window.supabase||!window.supabase.createClient||!jIO()||!cIO()) return;
 
   var sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'}});
-  var user=null, profile=null, view='idle', note='', busy=false, deleteArmed=false;
+  var user=null, profile=null, profileLoaded=false, nameOpen=false, view='idle', note='', busy=false, deleteArmed=false;
   var synced=false, lastSaved=null, langTouched=false, prompted=false;
   (function(){ var loc=readLocal(); if(loc&&!isEmpty(loc)&&isEmpty(snapshot())){ applyState(loc); lastLocal=JSON.stringify(loc); } })();
 
@@ -7299,14 +7299,14 @@
     var u=session&&session.user||null;
     if(u&&handled===u.id){ user=u; return; }            /* token refresh: nothing to redo */
     if(u){
-      handled=u.id; user=u; view='in'; note=''; render();
-      Promise.all([loadProfile().then(function(){ announcePlan(); }),loadAndMerge()]).then(function(){
+      handled=u.id; user=u; profileLoaded=false; nameOpen=false; view='in'; note=''; render();
+      Promise.all([loadProfile().then(function(){ profileLoaded=true; announcePlan(); }),loadAndMerge()]).then(function(){
         if(event==='SIGNED_IN'&&/access_token|type=magiclink/.test(location.hash+location.search)) toastNote(T('Signed in — your shelf, passport and dreams are kept now ✦','已登录——你的纪念品架子、护照和梦都会被保存 ✦'));
         render();
       }).catch(function(){ saveState='error'; saveErr='load'; announceSave(); note=T('Signed in, but your saved dreams could not be loaded just now. They are safe — try again in a moment.','已登录，但暂时没能载入你保存的梦。它们是安全的——稍后再试。'); render(); });
       hideKeepNote();
     } else {
-      var was=user; user=null; profile=null; handled=null; synced=false; lastSaved=null; view='idle'; deleteArmed=false;
+      var was=user; user=null; profile=null; profileLoaded=false; nameOpen=false; handled=null; synced=false; lastSaved=null; view='idle'; deleteArmed=false;
       if(was){ applyState({}); try{ localStorage.removeItem(LOCAL_KEY); }catch(e){} lastLocal=null; saveState='local'; announceSave(); }   /* leave nothing personal on a shared device */
       render(); announcePlan();
     }
@@ -7343,8 +7343,11 @@
        +'<p class="byok-intro acct-email">'+esc(user.email||'')+' · <span class="acct-plan">'+planLabel()+'</span></p>'
        +'<div class="byok-actions"><button type="button" class="byok-save" id="acctPlanBtn">'+(profile&&profile.plan==='full'?T('Manage subscription','管理订阅'):T('See Pro','看看 Pro'))+'</button></div>'
        +(note?'<p class="byok-status" role="status">'+esc(note)+'</p>':'')
-       +'<label class="byok-label" for="acctName">'+T('Your name in the app','你在应用里的名字')+'</label>'
-       +'<div class="byok-field"><input type="text" id="acctName" maxlength="60" value="'+esc(name)+'" placeholder="'+T('Optional','可不填')+'" autocomplete="nickname" /><button type="button" class="byok-show" id="acctNameSave">'+T('Save','保存')+'</button></div>'
+       +(profileLoaded?(nameOpen
+         ? '<label class="byok-label" for="acctName">'+T('Your name in the app','你在应用里的名字')+'</label>'
+          +'<div class="byok-field"><input type="text" id="acctName" maxlength="60" value="'+esc(name)+'" placeholder="'+T('Optional','可不填')+'" autocomplete="nickname" /><button type="button" class="byok-show" id="acctNameSave">'+T('Save','保存')+'</button></div>'
+          +'<div class="byok-actions acct-links"><button type="button" class="acct-linkbtn" id="acctNameCancel">'+T('Cancel','取消')+'</button></div>'
+         : '<div class="byok-actions acct-links"><button type="button" class="acct-linkbtn" id="acctNameEdit">'+(name?T('Change app name','修改应用里的名字'):T('Add an app name (optional)','添加应用名字（可选）'))+'</button></div>'):'')
        +'<p class="byok-help">'+(synced?T('Your shelf, passport and dream journey are saved automatically.','你的纪念品架子、护照和梦之旅程会自动保存。'):T('Loading what you saved…','正在载入你保存的内容…'))+'</p>'
        +((recovering||pwOpen)?'<label class="byok-label" for="acctNewPw">'+(recovering?T('Choose a new password','设置新密码'):T('New password','新密码'))+'</label>'
        +'<div class="byok-field"><input type="password" id="acctNewPw" placeholder="'+T('At least 8 characters','至少 8 个字符')+'" autocomplete="new-password" /><button type="button" class="byok-show" id="acctNewPwSave">'+T('Save','保存')+'</button></div>':'<div class="byok-actions acct-links"><button type="button" class="acct-linkbtn" id="acctPwOpen">'+T('Set or change password','设置或修改密码')+'</button></div>')
@@ -7401,12 +7404,14 @@
       sb.auth.updateUser({password:pw}).then(function(res){ if(res.error){ note=pwErr(res.error); } else { note=recovering?T('New password saved ✓ — you’re signed in.','新密码已保存 ✓——你已登录。'):T('Password saved ✓ — next time you can sign in with it.','密码已保存 ✓——下次可以用它登录。'); recovering=false; pwOpen=false; } render(); var shown=note; setTimeout(function(){ if(note===shown&&user){ note=''; render(); } },5000); });
     });
     var again=$('acctAgain'); if(again) again.addEventListener('click',function(){ view='idle'; note=''; render(); });
+    var nameEdit=$('acctNameEdit'); if(nameEdit) nameEdit.addEventListener('click',function(){ nameOpen=true; render(); var input=$('acctName'); if(input) input.focus(); });
+    var nameCancel=$('acctNameCancel'); if(nameCancel) nameCancel.addEventListener('click',function(){ nameOpen=false; render(); });
     var save=$('acctNameSave'), nameEl=$('acctName');
     if(save) save.addEventListener('click',function(){
       var v=(nameEl&&nameEl.value||'').trim().slice(0,60)||null;
       sb.from('dream_profiles').update({display_name:v,updated_at:new Date().toISOString()}).eq('user_id',user.id).then(function(res){
         if(res.error){ note=T('Your name could not be saved just now — try again.','名字暂时没能保存——再试一次。'); }
-        else { if(profile) profile.display_name=v; note=T('Saved.','已保存。'); }
+        else { if(profile) profile.display_name=v; nameOpen=false; note=T('Saved.','已保存。'); }
         render();
       });
     });
