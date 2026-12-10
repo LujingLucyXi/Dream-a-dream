@@ -7419,7 +7419,7 @@
   function keepOnFocus(e){ var t=e.target; if(t&&/^(INPUT|TEXTAREA)$/.test(t.tagName)&&!(keepEl&&keepEl.contains(t))) hideKeepNote(); }
   function hideKeepNote(){ clearTimeout(keepTimer); document.removeEventListener('focusin',keepOnFocus,true); if(keepEl){ keepEl.remove(); keepEl=null; } }
   window.dreamOpenAccount=function(){ openAccount(); };
-  (function(){ var tg=$('byokToggle'); if(tg) tg.addEventListener('click',function(){ if(pwOpen&&!recovering){ pwOpen=false; if(user) render(); } }); })();
+  (function(){ var tg=$('byokToggle'); if(tg) tg.addEventListener('click',function(){ var panel=$('byokPanel'); if(panel&&panel.hidden){ window.__dreamNameEditing=false; } if(pwOpen&&!recovering){ pwOpen=false; if(user) render(); } }); })();
   function openAccount(){
     var panel=$('byokPanel'), tog=$('byokToggle');
     if(panel&&panel.hidden&&tog) tog.click();
