@@ -8046,7 +8046,14 @@
     if(qi<questions.length){ renderQ(); return; }
     window.__dreamAnswers=answers.slice(); window.__dreamAsked=true;
     flare(1.6);
-    setTimeout(function(){ if(!inline) close(); var b=$('readBtn'); if(b) b.click(); resetIntake(); },500);
+    setTimeout(function(){
+      // Keep the follow-up view in place while the reading starts.
+      // Resetting the inline hearth here immediately restored the landing
+      // screen and could visually interrupt the transition to the result.
+      if(!inline) close();
+      var b=$('readBtn');
+      if(b) b.click();
+    },500);
   }
   $('haNext').addEventListener('click',function(){ nextQ(false); });
   $('haSkip').addEventListener('click',function(){ nextQ(true); });
