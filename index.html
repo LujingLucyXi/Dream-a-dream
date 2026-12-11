@@ -8392,5 +8392,33 @@
   });
 })();
 </script>
+
+<script>
+/* Settings safety binding: keep the gear functional even if another
+   initialization block fails before bindByok() runs. */
+(function(){
+  function wireSettings(){
+    var panel=document.getElementById('byokPanel');
+    if(!panel) return;
+    document.addEventListener('click',function(e){
+      var gear=e.target&&e.target.closest?e.target.closest('#byokToggle'):null;
+      if(!gear) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      var opening=panel.hidden;
+      panel.hidden=!opening;
+      gear.setAttribute('aria-expanded',opening?'true':'false');
+      if(opening){
+        setTimeout(function(){
+          try{panel.scrollIntoView({behavior:'smooth',block:'start'});}catch(_){}
+        },30);
+      }
+    },true);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',wireSettings,{once:true});
+  else wireSettings();
+})();
+</script>
 </body>
 </html>
