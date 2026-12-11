@@ -1488,6 +1488,10 @@
   .journey.in-profile .journey-lede{display:none}
   @media (max-width:520px){ .prof-stats{grid-template-columns:repeat(2,1fr)} }
   .byok-panel:not([hidden]){position:fixed;inset:0;z-index:72;max-width:none;margin:0;border:0;border-radius:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#0c1020;padding:28px max(18px,calc((100% - 600px)/2)) 64px}
+
+  /* Keep Settings above the landing/hearth overlays and parent stacking contexts. */
+  .settings-btn{position:fixed!important;top:max(12px,env(safe-area-inset-top))!important;right:max(14px,env(safe-area-inset-right))!important;z-index:140!important}
+  .byok-panel:not([hidden]){z-index:141!important}
   .byok-panel:not([hidden]) .settings-head{position:sticky;top:-28px;z-index:2;background:#0c1020;padding:14px 0 10px;margin-top:-14px}
   /* Manifestation · the princess-and-the-pea room: the whole upper half */
   body{overflow-x:clip}
