@@ -8412,6 +8412,29 @@
     var toggle=document.getElementById('byokToggle');
     if(!panel) return;
     document.addEventListener('click',function(e){
+      var send=e.target&&e.target.closest?e.target.closest('#acctFallbackSend'):null;
+      if(send){
+        e.preventDefault(); e.stopPropagation();
+        var input=document.getElementById('acctFallbackEmail');
+        var status=document.getElementById('acctFallbackStatus');
+        var email=String(input&&input.value||'').trim();
+        if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){
+          if(status) status.textContent='Enter a valid email address.';
+          return;
+        }
+        if(typeof window.dreamSendLink!=='function'){
+          if(status) status.textContent='Sign-in is temporarily unavailable. Please try again shortly.';
+          return;
+        }
+        send.disabled=true;
+        if(status) status.textContent='Sending your sign-in link…';
+        Promise.resolve().then(function(){return window.dreamSendLink(email);}).then(function(){
+          if(status) status.textContent='Check your inbox for your sign-in link.';
+        }).catch(function(err){
+          if(status) status.textContent=String(err&&err.message||'Could not send the link. Please try again.');
+        }).finally(function(){send.disabled=false;});
+        return;
+      }
       var close=e.target&&e.target.closest?e.target.closest('#byokClose'):null;
       if(close){
         e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
@@ -8429,26 +8452,7 @@
     },true);
 
     var send=document.getElementById('acctFallbackSend');
-    if(send) send.addEventListener('click',function(){
-      var input=document.getElementById('acctFallbackEmail');
-      var status=document.getElementById('acctFallbackStatus');
-      var email=String(input&&input.value||'').trim();
-      if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){
-        if(status) status.textContent='Enter a valid email address.';
-        return;
-      }
-      if(typeof window.dreamSendLink!=='function'){
-        if(status) status.textContent='Sign-in is temporarily unavailable. Please try again shortly.';
-        return;
-      }
-      send.disabled=true;
-      if(status) status.textContent='Sending your sign-in link…';
-      Promise.resolve(window.dreamSendLink(email)).then(function(){
-        if(status) status.textContent='Check your inbox for your sign-in link.';
-      }).catch(function(err){
-        if(status) status.textContent=String(err&&err.message||'Could not send the link. Please try again.');
-      }).finally(function(){send.disabled=false;});
-    });
+    if(send){ send.style.pointerEvents='auto'; send.style.position='relative'; send.style.zIndex='2'; }
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',wireSettings,{once:true});
   else wireSettings();
