@@ -8065,12 +8065,10 @@
     window.__dreamAnswers=answers.slice(); window.__dreamAsked=true;
     flare(1.6);
     setTimeout(function(){
-      // Keep the follow-up view in place while the reading starts.
-      // Resetting the inline hearth here immediately restored the landing
-      // screen and could visually interrupt the transition to the result.
-      // Dismiss the follow-up hearth in both modal and inline modes.
-      // In inline mode it otherwise remains on top of the reading view.
-      close();
+      // Close only the separate modal. In inline mode the hearth is the
+      // intake view; the dreamread event switches panelNight to the reveal
+      // view after the reading completes. Hiding it here interrupts that flow.
+      if(!inline) close();
       var b=$('readBtn');
       if(b) b.click();
     },500);
