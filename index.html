@@ -1733,9 +1733,16 @@
   <section class="byok-panel" id="byokPanel" hidden aria-label="Settings">
     <div class="settings-head"><h3 class="settings-title">Settings</h3><button type="button" class="settings-close" id="byokClose" aria-label="Close settings">×</button></div>
 
-    <div class="acct" id="acctSection" hidden>
+    <div class="acct" id="acctSection">
       <p class="settings-label" id="acctLabel">Your account</p>
-      <div id="acctBody"></div>
+      <div id="acctBody">
+        <h4 class="byok-title">Keep your dreams</h4>
+        <p class="byok-intro">Sign in to keep your souvenir shelf, passport stamps and dream journey from night to night — on any device.</p>
+        <label class="byok-label" for="acctFallbackEmail">Email</label>
+        <div class="byok-field"><input type="email" id="acctFallbackEmail" placeholder="you@example.com" autocomplete="email" autocapitalize="off" /></div>
+        <div class="byok-actions"><button type="button" class="byok-save" id="acctFallbackSend">Email me a sign-in link</button></div>
+        <p class="byok-status" id="acctFallbackStatus" role="status" aria-live="polite">Sign-in is initializing. You can still use Dreameri without an account.</p>
+      </div>
     </div>
     <hr class="settings-sep" id="acctSep" hidden />
 
@@ -8398,27 +8405,50 @@
 </script>
 
 <script>
-/* Settings safety binding: keep the gear functional even if another
-   initialization block fails before bindByok() runs. */
+/* Settings safety binding and account fallback. */
 (function(){
   function wireSettings(){
     var panel=document.getElementById('byokPanel');
+    var toggle=document.getElementById('byokToggle');
     if(!panel) return;
     document.addEventListener('click',function(e){
+      var close=e.target&&e.target.closest?e.target.closest('#byokClose'):null;
+      if(close){
+        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        panel.hidden=true;
+        if(toggle) toggle.setAttribute('aria-expanded','false');
+        return;
+      }
       var gear=e.target&&e.target.closest?e.target.closest('#byokToggle'):null;
       if(!gear) return;
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
       var opening=panel.hidden;
       panel.hidden=!opening;
       gear.setAttribute('aria-expanded',opening?'true':'false');
-      if(opening){
-        setTimeout(function(){
-          try{panel.scrollIntoView({behavior:'smooth',block:'start'});}catch(_){}
-        },30);
-      }
+      if(opening) setTimeout(function(){try{panel.scrollIntoView({behavior:'smooth',block:'start'});}catch(_){}},30);
     },true);
+
+    var send=document.getElementById('acctFallbackSend');
+    if(send) send.addEventListener('click',function(){
+      var input=document.getElementById('acctFallbackEmail');
+      var status=document.getElementById('acctFallbackStatus');
+      var email=String(input&&input.value||'').trim();
+      if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){
+        if(status) status.textContent='Enter a valid email address.';
+        return;
+      }
+      if(typeof window.dreamSendLink!=='function'){
+        if(status) status.textContent='Sign-in is temporarily unavailable. Please try again shortly.';
+        return;
+      }
+      send.disabled=true;
+      if(status) status.textContent='Sending your sign-in link…';
+      Promise.resolve(window.dreamSendLink(email)).then(function(){
+        if(status) status.textContent='Check your inbox for your sign-in link.';
+      }).catch(function(err){
+        if(status) status.textContent=String(err&&err.message||'Could not send the link. Please try again.');
+      }).finally(function(){send.disabled=false;});
+    });
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',wireSettings,{once:true});
   else wireSettings();
