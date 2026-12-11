@@ -4162,8 +4162,8 @@
     var storyText=String(story).toLowerCase();
     var swim=/\b(swim|swimming|ocean|sea|waves?|underwater|pool|diving|surf)\b|游泳|海洋|海浪|潜水|泳池/;
     var ski=/\b(ski|skiing|snowboard|snowboarding|ski lift|ski slope|snowy mountain|chairlift)\b|滑雪|雪山|雪坡|缆车/;
-    if(swim.test(sourceText) && !ski.test(sourceText) && ski.test(storyText) && !swim.test(storyText)) return false;
-    if(ski.test(sourceText) && !swim.test(sourceText) && swim.test(storyText) && !ski.test(storyText)) return false;
+    if(swim.test(sourceText) && !ski.test(sourceText) && ski.test(storyText)) return false;
+    if(ski.test(sourceText) && !swim.test(sourceText) && swim.test(storyText)) return false;
 
     var hanLength=(String(story).match(/[\u3400-\u9fff]/g)||[]).length;
     if(cjkShare(story)>0.3 ? hanLength<320 : story.length<600) return false;
