@@ -8050,7 +8050,9 @@
       // Keep the follow-up view in place while the reading starts.
       // Resetting the inline hearth here immediately restored the landing
       // screen and could visually interrupt the transition to the result.
-      if(!inline) close();
+      // Dismiss the follow-up hearth in both modal and inline modes.
+      // In inline mode it otherwise remains on top of the reading view.
+      close();
       var b=$('readBtn');
       if(b) b.click();
     },500);
