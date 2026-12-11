@@ -8333,5 +8333,48 @@
   texts(); document.addEventListener('dreamlang',texts);
 })();
 </script>
+
+<script>
+/* My Dreams: resilient open handler.
+   Keep the page visible even if a profile widget fails to render. */
+(function(){
+  function openMyDreams(){
+    var page=document.getElementById('profilePage');
+    if(!page) return;
+    page.classList.add('open');
+    page.style.display='block';
+    page.scrollTop=0;
+    document.body.style.overflow='hidden';
+    try{ if(typeof window.renderDreamJourney==='function') window.renderDreamJourney(); }catch(err){
+      var body=document.getElementById('journeyBody');
+      if(body && !body.innerHTML.trim()) body.textContent='Your dreams will appear here as you read and save them.';
+    }
+    try{ if(typeof window.openDreamProfile==='function') window.openDreamProfile(); }catch(err){}
+  }
+  document.addEventListener('click',function(e){
+    var t=e.target && e.target.closest ? e.target.closest('#profileOpenBtn,[data-open-my-dreams],button,a') : null;
+    if(!t) return;
+    var label=(t.textContent||'').replace(/\\s+/g,' ').trim().toLowerCase();
+    if(t.id==='profileOpenBtn' || t.hasAttribute('data-open-my-dreams') || label==='read my dreams'){
+      e.preventDefault();
+      openMyDreams();
+    }
+  },true);
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'){
+      var page=document.getElementById('profilePage');
+      if(page && page.classList.contains('open')){
+        page.classList.remove('open'); page.style.display=''; document.body.style.overflow='';
+      }
+    }
+  });
+  var close=document.getElementById('profileClose');
+  if(close) close.addEventListener('click',function(){
+    var page=document.getElementById('profilePage');
+    if(page) page.style.display='';
+    document.body.style.overflow='';
+  });
+})();
+</script>
 </body>
 </html>
