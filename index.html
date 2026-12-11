@@ -808,12 +808,12 @@
      (BYOK) option lives inside Settings, out of the main flow — nothing
      about it shows on the main screens until Settings is opened. ——— */
   .site-head{position:relative}
-  .settings-btn{position:absolute;top:0;right:0;width:36px;height:36px;display:grid;place-items:center;background:transparent;border:none;border-radius:50%;color:#8b93b4;opacity:.5;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}
+  .settings-btn{position:absolute;top:0;right:0;z-index:5;width:44px;height:44px;display:grid;place-items:center;background:transparent;border:none;border-radius:50%;color:#aeb6d2;opacity:.9;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
   .settings-btn:hover,.settings-btn:focus-visible{opacity:1;color:var(--gold2)}
   .settings-btn:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
   .settings-btn svg{width:20px;height:20px;display:block}
   .settings-btn.has-key::after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--gold2);box-shadow:0 0 6px rgba(240,212,138,.8)}
-  .byok-panel{max-width:560px;margin:0 auto 26px;background:rgba(17,23,43,.88);border:1px solid var(--line);border-radius:18px;padding:18px 20px 20px;text-align:left}
+  .byok-panel{position:relative;z-index:4;scroll-margin-top:14px;max-width:560px;margin:0 auto 26px;background:rgba(17,23,43,.96);border:1px solid var(--line);border-radius:18px;padding:18px 20px 20px;text-align:left}
   .byok-panel[hidden]{display:none}
   .settings-head{display:flex;justify-content:space-between;align-items:center}
   .settings-title{font-family:"Cormorant Garamond",serif;font-size:21px;font-weight:600;line-height:1.1;margin:0;color:#f3e9c8}
@@ -2696,11 +2696,18 @@
     var toggle=$('byokToggle'), panel=$('byokPanel'), inp=$('byokKey');
     if(!toggle||!panel||!inp) return;
     inp.value=byokKey||'';
-    toggle.addEventListener('click',function(){
+    toggle.addEventListener('click',function(e){
+      if(e){ e.preventDefault(); e.stopPropagation(); }
       var open=panel.hidden;
       panel.hidden=!open;
       toggle.setAttribute('aria-expanded',open?'true':'false');
-      if(open){ try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); } }
+      if(open){
+        // On mobile, focusing the password field immediately can open the
+        // keyboard and move the viewport before the panel is visible.
+        setTimeout(function(){
+          try{ panel.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){}
+        },40);
+      }
     });
     var closeBtn=$('byokClose');
     if(closeBtn) closeBtn.addEventListener('click',function(){
