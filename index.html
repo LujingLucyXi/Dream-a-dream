@@ -852,6 +852,10 @@
   .set-lang-btn{flex:1;border:1.5px solid var(--line);background:transparent;color:var(--ink);border-radius:12px;padding:11px 12px;font-weight:800;font-size:13.5px}
   .set-lang-btn[aria-pressed="true"]{background:var(--gold2);color:#221a05;border-color:var(--gold2)}
   .settings-sep{border:none;border-top:1px solid var(--line);margin:20px 0 0}
+  #byokPanel.profile-editing > :not(.settings-head):not(#acctSection){display:none!important}
+  #byokPanel.profile-editing #acctLabel{display:none}
+  #acctBody .profile-edit-group{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+  #acctBody .profile-edit-back{margin:8px 0 20px}
 </style>
 <style>
   /* ——— The hook · 钩子: one bright sign, one warning sign, and a
@@ -7149,7 +7153,7 @@
   if(!SUPABASE_KEY||!window.supabase||!window.supabase.createClient||!jIO()||!cIO()) return;
 
   var sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'}});
-  var user=null, profile=null, view='idle', note='', busy=false, deleteArmed=false;
+  var user=null, profile=null, view='idle', note='', busy=false, deleteArmed=false, profileEditing=false;
   var synced=false, lastSaved=null, langTouched=false, prompted=false;
   (function(){ var loc=readLocal(); if(loc&&!isEmpty(loc)&&isEmpty(snapshot())){ applyState(loc); lastLocal=JSON.stringify(loc); } })();
 
@@ -7329,30 +7333,62 @@
   /* ——— Sign-in state ——— */
   var handled=null;
   sb.auth.onAuthStateChange(function(event,session){
-    if(event==='PASSWORD_RECOVERY'){ recovering=true; setTimeout(function(){ try{ var L0=document.getElementById('landing'); if(L0&&!L0.hidden){ L0.hidden=true; document.documentElement.style.overflow=''; } }catch(e){} openAccount(); },300); }
+    if(event==='PASSWORD_RECOVERY'){ recovering=true; setTimeout(function(){ try{ var L0=document.getElementById('landing'); if(L0&&!L0.hidden){ L0.hidden=true; document.documentElement.style.overflow=''; } }catch(e){} if(user) setProfileRoute(true,false); else openAccount(); },300); }
     var u=session&&session.user||null;
     if(u&&handled===u.id){ user=u; return; }            /* token refresh: nothing to redo */
     if(u){
-      handled=u.id; user=u; view='in'; note=''; render();
+      handled=u.id; user=u; view='in'; note=''; if(profileRouteRequested()||recovering){ profileEditing=true; showProfilePanel(); } render();
       Promise.all([loadProfile().then(function(){ announcePlan(); }),loadAndMerge()]).then(function(){
         if(event==='SIGNED_IN'&&/access_token|type=magiclink/.test(location.hash+location.search)) toastNote(T('Signed in — your shelf, passport and dreams are kept now ✦','已登录——你的纪念品架子、护照和梦都会被保存 ✦'));
         render();
       }).catch(function(){ saveState='error'; saveErr='load'; announceSave(); note=T('Signed in, but your saved dreams could not be loaded just now. They are safe — try again in a moment.','已登录，但暂时没能载入你保存的梦。它们是安全的——稍后再试。'); render(); });
       hideKeepNote();
     } else {
-      var was=user; user=null; profile=null; handled=null; synced=false; lastSaved=null; view='idle'; deleteArmed=false;
+      var was=user; user=null; profile=null; handled=null; synced=false; lastSaved=null; view='idle'; deleteArmed=false; profileEditing=false; pwOpen=false; recovering=false; if(was) writeProfileRoute(false,false);
       if(was){ applyState({}); try{ localStorage.removeItem(LOCAL_KEY); }catch(e){} lastLocal=null; saveState='local'; announceSave(); }   /* leave nothing personal on a shared device */
       render(); announcePlan();
     }
   });
 
   /* ——— Account section in Settings ——— */
+  function profileRouteRequested(){ return new URLSearchParams(location.search).get('view')==='edit-profile'; }
+  function writeProfileRoute(open,push){
+    try{ var url=new URL(location.href);
+      if(open) url.searchParams.set('view','edit-profile');
+      else if(url.searchParams.get('view')==='edit-profile') url.searchParams.delete('view');
+      if(url.href!==location.href) history[push?'pushState':'replaceState'](null,'',url.pathname+url.search+url.hash);
+    }catch(e){}
+  }
+  function showProfilePanel(){
+    var panel=$('byokPanel'), tog=$('byokToggle');
+    if(panel){ panel.hidden=false; panel.scrollTop=0; }
+    if(tog) tog.setAttribute('aria-expanded','true');
+  }
+  function setProfileRoute(open,push){
+    if(open&&!user) return;
+    profileEditing=!!open;
+    if(!open){ pwOpen=false; deleteArmed=false; recovering=false; }
+    note=''; writeProfileRoute(open,push);
+    if(open) showProfilePanel();
+    render();
+    var panel=$('byokPanel'); if(panel) panel.scrollTop=0;
+    var focus=$('acctProfileBack')||$('acctEdit'); if(focus) focus.focus({preventScroll:true});
+  }
+  window.dreamCloseProfileRoute=function(){ if(profileEditing) setProfileRoute(false,false); };
+  window.addEventListener('popstate',function(){
+    if(user&&profileRouteRequested()){ profileEditing=true; showProfilePanel(); render(); }
+    else if(profileEditing){ profileEditing=false; pwOpen=false; deleteArmed=false; recovering=false; note=''; render(); }
+  });
   function planLabel(){ return profile&&profile.plan==='full'?T('Pro','Pro'):T('Free version','免费版'); }
   function render(){
     section.hidden=false; if(sep) sep.hidden=false;
     var lab=$('acctLabel'); if(lab) lab.textContent=T('Your account','你的账户');
     var body=$('acctBody'); if(!body) return;
     var h='';
+    var panel=$('byokPanel'), title=panel&&panel.querySelector('.settings-title');
+    var editing=!!(user&&profileEditing);
+    if(panel){ panel.classList.toggle('profile-editing',editing); panel.setAttribute('aria-label',editing?T('Edit profile','编辑个人资料'):T('Settings','设置')); }
+    if(title) title.textContent=editing?T('Edit profile','编辑个人资料'):T('Settings','设置');
     if(onFile){
       h='<p class="byok-intro">'+T('Sign-in works on the website version of Dreameri, not on a file opened from this computer.','登录只在网站版的“解梦 · 造梦”里可用，从电脑上直接打开的文件里不行。')+'</p>';
     } else if(!user){
@@ -7373,24 +7409,35 @@
       }
     } else {
       var name=profile&&profile.display_name||'';
-      h='<h4 class="byok-title">'+(name?esc(name):T('Signed in','已登录'))+'</h4>'
-       +'<p class="byok-intro acct-email">'+esc(user.email||'')+' · <span class="acct-plan">'+planLabel()+'</span></p>'
-       +'<div class="byok-actions"><button type="button" class="byok-save" id="acctPlanBtn">'+(profile&&profile.plan==='full'?T('Manage subscription','管理订阅'):T('See Pro','看看 Pro'))+'</button></div>'
-       +(note?'<p class="byok-status" role="status">'+esc(note)+'</p>':'')
+      if(editing){
+        h='<div class="profile-edit-back"><button type="button" class="acct-linkbtn" id="acctProfileBack">← '+T('Back to settings','返回设置')+'</button></div>'
+         +'<p class="byok-intro acct-email">'+esc(user.email||'')+'</p>'
+         +(note?'<p class="byok-status" role="status">'+esc(note)+'</p>':'')
        +'<label class="byok-label" for="acctName">'+T('Your name in the app','你在应用里的名字')+'</label>'
-       +'<div class="byok-field"><input type="text" id="acctName" maxlength="60" value="'+esc(name)+'" placeholder="'+T('Optional','可不填')+'" autocomplete="nickname" /><button type="button" class="byok-show" id="acctNameSave">'+T('Save','保存')+'</button></div>'
-       +'<p class="byok-help">'+(synced?T('Your shelf, passport and dream journey are saved automatically.','你的纪念品架子、护照和梦之旅程会自动保存。'):T('Loading what you saved…','正在载入你保存的内容…'))+'</p>'
+       +'<div class="byok-field"><input type="text" id="acctName" maxlength="60" value="'+esc(name)+'" placeholder="'+T('Optional','可不填')+'" autocomplete="nickname" '+(!profile?'disabled':'')+' /><button type="button" class="byok-show" id="acctNameSave"'+(!profile?' disabled':'')+'>'+T('Save','保存')+'</button></div>'
+         +'<div class="profile-edit-group"><h4 class="byok-title">'+T('Password','密码')+'</h4>'
        +((recovering||pwOpen)?'<label class="byok-label" for="acctNewPw">'+(recovering?T('Choose a new password','设置新密码'):T('New password','新密码'))+'</label>'
        +'<div class="byok-field"><input type="password" id="acctNewPw" placeholder="'+T('At least 8 characters','至少 8 个字符')+'" autocomplete="new-password" /><button type="button" class="byok-show" id="acctNewPwSave">'+T('Save','保存')+'</button></div>':'<div class="byok-actions acct-links"><button type="button" class="acct-linkbtn" id="acctPwOpen">'+T('Set or change password','设置或修改密码')+'</button></div>')
-       +'<div class="byok-actions"><button type="button" class="byok-btn" id="acctOut">'+T('Sign out','退出登录')+'</button>'
+         +'</div><div class="profile-edit-group"><h4 class="byok-title">'+T('Account','账户')+'</h4><div class="byok-actions">'
        +'<button type="button" class="byok-btn acct-del'+(deleteArmed?' armed':'')+'" id="acctDel"'+(busy?' disabled':'')+'>'+(deleteArmed?T('Tap again to delete everything','再点一次，删除全部'):T('Delete my account','删除我的账户'))+'</button></div>'
-       +(deleteArmed?'<p class="byok-help acct-err">'+T('This deletes your account, your souvenirs, stamps and saved dreams for good. It cannot be undone.','这会永久删除你的账户、纪念品、印章和保存的梦，无法恢复。')+'</p>':'');
+       +(deleteArmed?'<p class="byok-help acct-err">'+T('This deletes your account, your souvenirs, stamps and saved dreams for good. It cannot be undone.','这会永久删除你的账户、纪念品、印章和保存的梦，无法恢复。')+'</p>':'')+'</div>';
+      } else {
+        h='<h4 class="byok-title">'+(name?esc(name):T('Signed in','已登录'))+'</h4>'
+         +'<p class="byok-intro acct-email">'+esc(user.email||'')+' · <span class="acct-plan">'+planLabel()+'</span></p>'
+         +'<div class="byok-actions"><button type="button" class="byok-btn" id="acctEdit">'+T('Edit profile','编辑个人资料')+'</button><button type="button" class="byok-save" id="acctPlanBtn">'+(profile&&profile.plan==='full'?T('Manage subscription','管理订阅'):T('See Pro','看看 Pro'))+'</button></div>'
+         +(note?'<p class="byok-status" role="status">'+esc(note)+'</p>':'')
+         +'<p class="byok-help">'+(synced?T('Your shelf, passport and dream journey are saved automatically.','你的纪念品架子、护照和梦之旅程会自动保存。'):T('Loading what you saved…','正在载入你保存的内容…'))+'</p>'
+         +'<div class="byok-actions"><button type="button" class="byok-btn" id="acctOut">'+T('Sign out','退出登录')+'</button></div>';
+      }
     }
     body.innerHTML=h;
     wire();
     pill();
   }
   function wire(){
+    var edit=$('acctEdit'), back=$('acctProfileBack');
+    if(edit) edit.addEventListener('click',function(){ setProfileRoute(true,true); });
+    if(back) back.addEventListener('click',function(){ setProfileRoute(false,false); });
     var pb=$('acctPlanBtn'); if(pb) pb.addEventListener('click',function(){ if(profile&&profile.plan==='full') window.dreamOpenPortal(); else if(window.openSubscribePage) window.openSubscribePage(); });
     var send=$('acctSend'), email=$('acctEmail');
     if(send) send.addEventListener('click',function(){
@@ -7437,8 +7484,11 @@
     var again=$('acctAgain'); if(again) again.addEventListener('click',function(){ view='idle'; note=''; render(); });
     var save=$('acctNameSave'), nameEl=$('acctName');
     if(save) save.addEventListener('click',function(){
-      var v=(nameEl&&nameEl.value||'').trim().slice(0,60)||null;
-      sb.from('dream_profiles').update({display_name:v,updated_at:new Date().toISOString()}).eq('user_id',user.id).then(function(res){
+      if(!user||!profile||!profileEditing) return;
+      var v=(nameEl&&nameEl.value||'').trim().slice(0,60)||null, userId=user.id;
+      save.disabled=true;
+      sb.from('dream_profiles').update({display_name:v,updated_at:new Date().toISOString()}).eq('user_id',userId).then(function(res){
+        if(!user||user.id!==userId) return;
         if(res.error){ note=T('Your name could not be saved just now — try again.','名字暂时没能保存——再试一次。'); }
         else { if(profile) profile.display_name=v; note=T('Saved.','已保存。'); }
         render();
@@ -8436,6 +8486,7 @@
       var close=e.target&&e.target.closest?e.target.closest('#byokClose'):null;
       if(close){
         e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        if(typeof window.dreamCloseProfileRoute==='function') window.dreamCloseProfileRoute();
         panel.hidden=true;
         if(toggle) toggle.setAttribute('aria-expanded','false');
         return;
@@ -8444,6 +8495,7 @@
       if(!gear) return;
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
       var opening=panel.hidden;
+      if(!opening&&typeof window.dreamCloseProfileRoute==='function') window.dreamCloseProfileRoute();
       panel.hidden=!opening;
       gear.setAttribute('aria-expanded',opening?'true':'false');
       if(opening) setTimeout(function(){try{panel.scrollIntoView({behavior:'smooth',block:'start'});}catch(_){}},30);
