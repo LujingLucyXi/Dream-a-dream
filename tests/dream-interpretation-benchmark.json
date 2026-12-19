@@ -1,0 +1,53 @@
+[
+  {
+    "id": "clear-vs-unknown-water",
+    "dream": "I drew water from a well, but I do not remember whether it was clear or muddy.",
+    "expected": {
+      "objects": ["well", "water"],
+      "actions": ["draw"],
+      "unknowns": ["water_clarity"],
+      "retrieval_status": "near_or_clarify",
+      "must_not_assume": ["clear", "muddy"]
+    }
+  },
+  {
+    "id": "snake-bites-dreamer",
+    "dream": "A snake bit me and I woke up frightened.",
+    "expected": {
+      "objects": ["snake"],
+      "actions": ["bite"],
+      "actor_roles": {"agent": "snake", "recipient": "dreamer"},
+      "emotion": "frightened",
+      "must_not_conflate_with": ["snake_seen", "snake_enters_home", "snake_follows_dreamer"]
+    }
+  },
+  {
+    "id": "state-transformation",
+    "dream": "The water was muddy at first, then became clear before I woke.",
+    "expected": {
+      "objects": ["water"],
+      "state_sequence": ["muddy", "clear"],
+      "must_preserve_transition": true,
+      "must_not_reduce_to": ["muddy_water_only", "clear_water_only"]
+    }
+  },
+  {
+    "id": "modern-object-no-forced-match",
+    "dream": "I dropped my phone and its screen shattered.",
+    "expected": {
+      "objects": ["phone", "screen"],
+      "actions": ["drop", "shatter"],
+      "retrieval_status": "no_direct_entry_unless_authorized_source_exists",
+      "must_not_invent_classical_entry": true
+    }
+  },
+  {
+    "id": "multi-scene-order",
+    "dream": "I missed a train, found a quiet garden, and then met a friend at the gate.",
+    "expected": {
+      "moments_in_order": ["missed_train", "found_garden", "met_friend_at_gate"],
+      "max_moments": 5,
+      "must_not_reorder_for_positive_ending": true
+    }
+  }
+]
